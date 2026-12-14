@@ -26,6 +26,8 @@ _UPDATE_TITLE = re.compile(
 class Model:
     name: str
     updated_at: datetime | None
+    supports_local: bool = True
+    supports_cloud: bool = False
 
 
 def parse_updated_at(value: str) -> datetime | None:
@@ -66,9 +68,31 @@ def parse_library(html: str) -> list[Model]:
             continue
         name = match[1]
         updated_at = card_updated_at(card)
+        badges = card.select("div.flex.flex-wrap > span")
+        supports_cloud = any(
+            badge.get_text(strip=True) == "cloud" for badge in badges
+        )
+        # CloudバッジがないファミリーはLocal対応。Cloudバッジがある場合は、
+        # ローカル用サイズバッジもあるファミリーだけをLocal対応とみなす。
+        supports_local = not supports_cloud or any(
+            "bg-[#ddf4ff]" in badge.get("class", []) for badge in badges
+        )
+        model = Model(
+            name,
+            updated_at,
+            supports_local=supports_local,
+            supports_cloud=supports_cloud,
+        )
         previous = models.get(name)
-        if previous is None or (previous.updated_at is None and updated_at is not None):
-            models[name] = Model(name, updated_at)
+        if previous is None:
+            models[name] = model
+        else:
+            models[name] = Model(
+                name,
+                previous.updated_at or model.updated_at,
+                supports_local=previous.supports_local or model.supports_local,
+                supports_cloud=previous.supports_cloud or model.supports_cloud,
+            )
 
     if not models:
         raise ValueError("No models found on the library page")
@@ -78,7 +102,7 @@ def parse_library(html: str) -> list[Model]:
 def fetch_models() -> list[Model]:
     response = requests.get(
         LIBRARY_URL,
-        # ページ上のラベルを英語に固定し、更新日時を抽出できるようにする。
+        # 更新日時とCloudバッジを英語のラベルから判定できるようにする。
         headers={"User-Agent": "OllamaModelBrowser/1.0", "Accept-Language": "en"},
         timeout=(10, 30),
     )
@@ -92,11 +116,24 @@ def _updated_key(model: Model) -> datetime:
 
 
 def select_models(
-    models: list[Model], query: str, column: str, descending: bool
+    models: list[Model],
+    query: str,
+    column: str,
+    descending: bool,
+    where: str = "any",
 ) -> list[Model]:
     query = query.strip().casefold()
     matching = sorted(
-        (model for model in models if query in model.name.casefold()),
+        (
+            model
+            for model in models
+            if query in model.name.casefold()
+            and (
+                where == "any"
+                or (where == "local" and model.supports_local)
+                or (where == "cloud" and model.supports_cloud)
+            )
+        ),
         key=lambda model: model.name.casefold(),
     )
     if column == "name":

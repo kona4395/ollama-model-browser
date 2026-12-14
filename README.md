@@ -1,6 +1,6 @@
 # Ollama Model Browser
 
-[Ollamaのモデルライブラリ](https://ollama.com/library)を一覧・検索・並べ替えするTkinterアプリです。
+[Ollamaのモデルライブラリ](https://ollama.com/library)を一覧・検索・絞り込み・並べ替えするTkinterアプリです。
 
 ## 注意
 
@@ -22,7 +22,7 @@ python ollama_model_browser.py
 ## ファイル構成
 
 - `ollama_model_browser.py` — 画面とエントリポイント
-- `catalog.py` — モデル一覧の取得・解析・検索・並べ替え
+- `catalog.py` — モデル一覧の取得・解析・検索・絞り込み・並べ替え
 - `i18n.py` — 翻訳データの読み込みとOSロケールの判定
 - `languages.json` — 言語別の翻訳データ
 

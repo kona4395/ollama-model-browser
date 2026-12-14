@@ -38,11 +38,13 @@ class ModelBrowser(ttk.Frame):
         }
         self.language = tk.StringVar(value=AUTO_LANGUAGE)
         self.query = tk.StringVar()
+        self.where = tk.StringVar(value="any")
         self.status = tk.StringVar()
 
         self.build_widgets()
         self.apply_language()
         self.query.trace_add("write", self.render)
+        self.where.trace_add("write", self.render)
         self.after_idle(self.refresh)
 
     def build_widgets(self) -> None:
@@ -69,6 +71,16 @@ class ModelBrowser(ttk.Frame):
         )
         self.clear_button = ttk.Button(search, command=self.clear_query)
         self.clear_button.pack(side="left", padx=(8, 0))
+
+        filters = ttk.Frame(self)
+        filters.pack(fill="x", pady=(0, 8))
+        self.filter_label = ttk.Label(filters)
+        self.filter_label.pack(side="left", padx=(0, 8))
+        self.filter_buttons: dict[str, ttk.Radiobutton] = {}
+        for where in ("any", "local", "cloud"):
+            button = ttk.Radiobutton(filters, variable=self.where, value=where)
+            button.pack(side="left", padx=(0, 12))
+            self.filter_buttons[where] = button
 
         table = ttk.Frame(self)
         table.pack(fill="both", expand=True)
@@ -109,6 +121,13 @@ class ModelBrowser(ttk.Frame):
         self.refresh_button.configure(text=self.strings.refresh)
         self.search_label.configure(text=self.strings.search)
         self.clear_button.configure(text=self.strings.clear)
+        self.filter_label.configure(text=self.strings.filter_label)
+        for where, label in (
+            ("any", self.strings.filter_any),
+            ("local", self.strings.filter_local),
+            ("cloud", self.strings.filter_cloud),
+        ):
+            self.filter_buttons[where].configure(text=label)
         self.render()
 
     def clear_query(self) -> None:
@@ -161,7 +180,11 @@ class ModelBrowser(ttk.Frame):
         selected = self.tree.selection()
         self.tree.delete(*self.tree.get_children())
         for model in select_models(
-            self.models, self.query.get(), self.sort_column, self.sort_descending
+            self.models,
+            self.query.get(),
+            self.sort_column,
+            self.sort_descending,
+            self.where.get(),
         ):
             self.tree.insert(
                 "",
