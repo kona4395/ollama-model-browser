@@ -6,7 +6,14 @@ from queue import Empty, SimpleQueue
 from threading import Thread
 from tkinter import font, messagebox, ttk
 
-from catalog import LIBRARY_URL, Model, fetch_models, select_models
+from catalog import (
+    CAPABILITIES,
+    LIBRARY_URL,
+    WHERE_OPTIONS,
+    Model,
+    fetch_models,
+    select_models,
+)
 from i18n import LANGUAGES, Strings, system_language
 
 
@@ -39,12 +46,14 @@ class ModelBrowser(ttk.Frame):
         self.language = tk.StringVar(value=AUTO_LANGUAGE)
         self.query = tk.StringVar()
         self.where = tk.StringVar(value="any")
+        self.capabilities = {
+            capability: tk.BooleanVar(value=False) for capability in CAPABILITIES
+        }
         self.status = tk.StringVar()
 
         self.build_widgets()
         self.apply_language()
         self.query.trace_add("write", self.render)
-        self.where.trace_add("write", self.render)
         self.after_idle(self.refresh)
 
     def build_widgets(self) -> None:
@@ -62,25 +71,55 @@ class ModelBrowser(ttk.Frame):
         language_box.pack(side="right")
         language_box.bind("<<ComboboxSelected>>", self.change_language)
 
-        search = ttk.Frame(self)
-        search.pack(fill="x", pady=(0, 8))
-        self.search_label = ttk.Label(search)
-        self.search_label.pack(side="left", padx=(0, 8))
-        ttk.Entry(search, textvariable=self.query).pack(
-            side="left", fill="x", expand=True
-        )
-        self.clear_button = ttk.Button(search, command=self.clear_query)
-        self.clear_button.pack(side="left", padx=(8, 0))
+        controls = ttk.Frame(self)
+        controls.pack(fill="x", pady=(0, 8))
+        controls.columnconfigure(1, weight=1)
 
-        filters = ttk.Frame(self)
-        filters.pack(fill="x", pady=(0, 8))
-        self.filter_label = ttk.Label(filters)
-        self.filter_label.pack(side="left", padx=(0, 8))
-        self.filter_buttons: dict[str, ttk.Radiobutton] = {}
-        for where in ("any", "local", "cloud"):
-            button = ttk.Radiobutton(filters, variable=self.where, value=where)
-            button.pack(side="left", padx=(0, 12))
-            self.filter_buttons[where] = button
+        self.search_label = ttk.Label(controls)
+        self.search_label.grid(row=0, column=0, sticky="w", padx=(0, 8), pady=(0, 8))
+        ttk.Entry(controls, textvariable=self.query).grid(
+            row=0, column=1, sticky="ew", pady=(0, 8)
+        )
+        self.clear_query_button = ttk.Button(controls, command=self.clear_query)
+        self.clear_query_button.grid(
+            row=0, column=2, sticky="e", padx=(8, 0), pady=(0, 8)
+        )
+
+        self.where_label = ttk.Label(controls)
+        self.where_label.grid(row=1, column=0, sticky="w", padx=(0, 8), pady=(0, 8))
+        where_box = ttk.Frame(controls)
+        where_box.grid(row=1, column=1, columnspan=2, sticky="w", pady=(0, 8))
+        for where in WHERE_OPTIONS:
+            ttk.Radiobutton(
+                where_box,
+                text=where.title(),
+                variable=self.where,
+                value=where,
+                command=self.render,
+            ).pack(side="left", padx=(0, 12))
+
+        self.capabilities_label = ttk.Label(controls)
+        self.capabilities_label.grid(row=2, column=0, sticky="w", padx=(0, 8))
+        self.capability_box = ttk.Frame(controls)
+        self.capability_buttons = [
+            ttk.Checkbutton(
+                self.capability_box,
+                text=capability.title(),
+                variable=variable,
+                command=self.render,
+            )
+            for capability, variable in self.capabilities.items()
+        ]
+        self.capability_layout: tuple[list[tuple[int, int]], int] = ([], 0)
+        self.capability_box.configure(
+            height=max(button.winfo_reqheight() for button in self.capability_buttons)
+        )
+        self.capability_box.grid(row=2, column=1, sticky="ew")
+        self.capability_box.bind("<Configure>", self.layout_capabilities)
+        self.clear_capabilities_button = ttk.Button(
+            controls, command=self.clear_capabilities
+        )
+        self.clear_capabilities_button.grid(row=2, column=2, sticky="e", padx=(8, 0))
 
         table = ttk.Frame(self)
         table.pack(fill="both", expand=True)
@@ -120,18 +159,51 @@ class ModelBrowser(ttk.Frame):
     def apply_language(self) -> None:
         self.refresh_button.configure(text=self.strings.refresh)
         self.search_label.configure(text=self.strings.search)
-        self.clear_button.configure(text=self.strings.clear)
-        self.filter_label.configure(text=self.strings.filter_label)
-        for where, label in (
-            ("any", self.strings.filter_any),
-            ("local", self.strings.filter_local),
-            ("cloud", self.strings.filter_cloud),
-        ):
-            self.filter_buttons[where].configure(text=label)
+        self.clear_query_button.configure(text=self.strings.clear)
+        self.where_label.configure(text=self.strings.where_label)
+        self.capabilities_label.configure(text=self.strings.capabilities_label)
+        self.clear_capabilities_button.configure(text=self.strings.clear)
         self.render()
+
+    def layout_capabilities(self, event: tk.Event) -> None:
+        # 未マップ時の幅1と、配置・高さが変わらない<Configure>を無視する。
+        if event.width <= 1:
+            return
+        x = 0
+        y = 0
+        row_height = 0
+        rows = 1
+        positions: list[tuple[int, int]] = []
+        for button in self.capability_buttons:
+            width = button.winfo_reqwidth()
+            height = button.winfo_reqheight()
+            if x > 0 and x + width > event.width:
+                x = 0
+                y += row_height + 4
+                row_height = 0
+                rows += 1
+            positions.append((x, y))
+            x += width + 12
+            row_height = max(row_height, height)
+        layout = (positions, y + row_height)
+        if layout == self.capability_layout:
+            return
+        self.capability_layout = layout
+        for button, (pos_x, pos_y) in zip(
+            self.capability_buttons, positions, strict=True
+        ):
+            button.place(x=pos_x, y=pos_y)
+        self.capability_box.configure(height=layout[1])
+        self.capabilities_label.grid_configure(sticky="w" if rows == 1 else "nw")
+        self.clear_capabilities_button.grid_configure(sticky="e" if rows == 1 else "ne")
 
     def clear_query(self) -> None:
         self.query.set("")
+
+    def clear_capabilities(self) -> None:
+        for variable in self.capabilities.values():
+            variable.set(False)
+        self.render()
 
     def refresh(self) -> None:
         if self.loading:
@@ -177,14 +249,25 @@ class ModelBrowser(ttk.Frame):
         self.render()
 
     def render(self, *_args: object) -> None:
+        query = self.query.get()
+        selected_capabilities = [
+            capability
+            for capability, variable in self.capabilities.items()
+            if variable.get()
+        ]
+        self.clear_query_button.state(["!disabled" if query else "disabled"])
+        self.clear_capabilities_button.state(
+            ["!disabled" if selected_capabilities else "disabled"]
+        )
         selected = self.tree.selection()
         self.tree.delete(*self.tree.get_children())
         for model in select_models(
             self.models,
-            self.query.get(),
+            query,
             self.sort_column,
             self.sort_descending,
             self.where.get(),
+            selected_capabilities,
         ):
             self.tree.insert(
                 "",

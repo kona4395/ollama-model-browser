@@ -12,10 +12,8 @@ class Strings:
     language: str
     refresh: str
     search: str
-    filter_label: str
-    filter_any: str
-    filter_local: str
-    filter_cloud: str
+    where_label: str
+    capabilities_label: str
     clear: str
     model: str
     updated: str

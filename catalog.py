@@ -7,6 +7,9 @@ from bs4 import BeautifulSoup, Tag
 
 
 LIBRARY_URL = "https://ollama.com/library"
+WHERE_OPTIONS = ("any", "local", "cloud")
+CAPABILITIES = ("tools", "thinking", "vision", "embedding", "decision", "audio")
+_CAPABILITY_SET = frozenset(CAPABILITIES)
 
 _MODEL_PATH = re.compile(r"/library/([A-Za-z0-9._-]+)/?")
 _MONTHS = {
@@ -28,6 +31,7 @@ class Model:
     updated_at: datetime | None
     supports_local: bool = True
     supports_cloud: bool = False
+    capabilities: frozenset[str] = frozenset()
 
 
 def parse_updated_at(value: str) -> datetime | None:
@@ -69,19 +73,20 @@ def parse_library(html: str) -> list[Model]:
         name = match[1]
         updated_at = card_updated_at(card)
         badges = card.select("div.flex.flex-wrap > span")
-        supports_cloud = any(
-            badge.get_text(strip=True) == "cloud" for badge in badges
-        )
+        badge_texts = {badge.get_text(strip=True) for badge in badges}
+        supports_cloud = "cloud" in badge_texts
         # CloudバッジがないファミリーはLocal対応。Cloudバッジがある場合は、
-        # ローカル用サイズバッジもあるファミリーだけをLocal対応とみなす。
+        # Local用サイズバッジもあるファミリーだけをLocal対応とみなす。
         supports_local = not supports_cloud or any(
             "bg-[#ddf4ff]" in badge.get("class", []) for badge in badges
         )
+        capabilities = frozenset(badge_texts & _CAPABILITY_SET)
         model = Model(
             name,
             updated_at,
             supports_local=supports_local,
             supports_cloud=supports_cloud,
+            capabilities=capabilities,
         )
         previous = models.get(name)
         if previous is None:
@@ -92,6 +97,7 @@ def parse_library(html: str) -> list[Model]:
                 previous.updated_at or model.updated_at,
                 supports_local=previous.supports_local or model.supports_local,
                 supports_cloud=previous.supports_cloud or model.supports_cloud,
+                capabilities=previous.capabilities | model.capabilities,
             )
 
     if not models:
@@ -102,7 +108,7 @@ def parse_library(html: str) -> list[Model]:
 def fetch_models() -> list[Model]:
     response = requests.get(
         LIBRARY_URL,
-        # 更新日時とCloudバッジを英語のラベルから判定できるようにする。
+        # 更新日時・Cloudバッジ・Capabilitiesバッジを英語のラベルから判定できるようにする。
         headers={"User-Agent": "OllamaModelBrowser/1.0", "Accept-Language": "en"},
         timeout=(10, 30),
     )
@@ -120,9 +126,11 @@ def select_models(
     query: str,
     column: str,
     descending: bool,
-    where: str = "any",
+    where: str,
+    capabilities: list[str],
 ) -> list[Model]:
     query = query.strip().casefold()
+    required = frozenset(capabilities)
     matching = sorted(
         (
             model
@@ -133,6 +141,7 @@ def select_models(
                 or (where == "local" and model.supports_local)
                 or (where == "cloud" and model.supports_cloud)
             )
+            and required <= model.capabilities
         ),
         key=lambda model: model.name.casefold(),
     )
