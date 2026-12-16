@@ -16,17 +16,27 @@
 
 ## 実行
 
+[uv](https://docs.astral.sh/uv/)を使う場合:
+
 ```sh
-python -m pip install -r requirements.txt
-python ollama_model_browser.py
+uvx --from git+https://github.com/kona4395/ollama-model-browser ollama-model-browser
+```
+
+ローカルにクローンして実行する場合:
+
+```sh
+python -m pip install .
+ollama-model-browser
 ```
 
 ## ファイル構成
 
-- `ollama_model_browser.py` — 画面とエントリポイント
-- `catalog.py` — モデル一覧の取得・解析・検索・絞り込み・並べ替え
-- `i18n.py` — 翻訳データの読み込みとOSロケールの判定
-- `languages.json` — 言語別の翻訳データ
+- `pyproject.toml` — パッケージ設定と依存関係
+- `src/ollama_model_browser/__init__.py` — パッケージマーカー
+- `src/ollama_model_browser/__main__.py` — 画面とエントリポイント
+- `src/ollama_model_browser/catalog.py` — モデル一覧の取得・解析・検索・絞り込み・並べ替え
+- `src/ollama_model_browser/i18n.py` — 翻訳データの読み込みとOSロケールの判定
+- `src/ollama_model_browser/languages.json` — 言語別の翻訳データ
 
 ## ライセンス
 

@@ -1,0 +1,19 @@
+[project]
+name = "ollama-model-browser"
+version = "0.1.0"
+description = "A Tkinter app to list, search, filter, and sort models in the Ollama model library."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "beautifulsoup4",
+    "requests",
+]
+
+[project.scripts]
+ollama-model-browser = "ollama_model_browser.__main__:main"
+
+[build-system]
+requires = ["uv_build<0.14"]
+build-backend = "uv_build"

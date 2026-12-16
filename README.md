@@ -16,17 +16,27 @@ A Tkinter app to list, search, filter, and sort models in the [Ollama model libr
 
 ## Running
 
+With [uv](https://docs.astral.sh/uv/):
+
 ```sh
-python -m pip install -r requirements.txt
-python ollama_model_browser.py
+uvx --from git+https://github.com/kona4395/ollama-model-browser ollama-model-browser
+```
+
+From a local clone:
+
+```sh
+python -m pip install .
+ollama-model-browser
 ```
 
 ## Files
 
-- `ollama_model_browser.py` — UI and entry point
-- `catalog.py` — Fetching, parsing, searching, filtering, and sorting the model list
-- `i18n.py` — Loading translation data and detecting the OS locale
-- `languages.json` — Translation data by language
+- `pyproject.toml` — Package configuration and dependencies
+- `src/ollama_model_browser/__init__.py` — Package marker
+- `src/ollama_model_browser/__main__.py` — UI and entry point
+- `src/ollama_model_browser/catalog.py` — Fetching, parsing, searching, filtering, and sorting the model list
+- `src/ollama_model_browser/i18n.py` — Loading translation data and detecting the OS locale
+- `src/ollama_model_browser/languages.json` — Translation data by language
 
 ## License
 

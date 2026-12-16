@@ -6,7 +6,7 @@ from queue import Empty, SimpleQueue
 from threading import Thread
 from tkinter import font, messagebox, ttk
 
-from catalog import (
+from .catalog import (
     CAPABILITIES,
     LIBRARY_URL,
     WHERE_OPTIONS,
@@ -14,7 +14,7 @@ from catalog import (
     fetch_models,
     select_models,
 )
-from i18n import LANGUAGES, Strings, system_language
+from .i18n import LANGUAGES, Strings, system_language
 
 
 AUTO_LANGUAGE = "Auto (OS)"
