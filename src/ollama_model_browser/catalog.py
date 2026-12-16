@@ -1,6 +1,7 @@
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from importlib.metadata import version
 
 import requests
 from bs4 import BeautifulSoup, Tag
@@ -29,9 +30,9 @@ _UPDATE_TITLE = re.compile(
 class Model:
     name: str
     updated_at: datetime | None
-    supports_local: bool = True
-    supports_cloud: bool = False
-    capabilities: frozenset[str] = frozenset()
+    supports_local: bool
+    supports_cloud: bool
+    capabilities: frozenset[str]
 
 
 def parse_updated_at(value: str) -> datetime | None:
@@ -81,24 +82,13 @@ def parse_library(html: str) -> list[Model]:
             "bg-[#ddf4ff]" in badge.get("class", []) for badge in badges
         )
         capabilities = frozenset(badge_texts & _CAPABILITY_SET)
-        model = Model(
+        models[name] = Model(
             name,
             updated_at,
             supports_local=supports_local,
             supports_cloud=supports_cloud,
             capabilities=capabilities,
         )
-        previous = models.get(name)
-        if previous is None:
-            models[name] = model
-        else:
-            models[name] = Model(
-                name,
-                previous.updated_at or model.updated_at,
-                supports_local=previous.supports_local or model.supports_local,
-                supports_cloud=previous.supports_cloud or model.supports_cloud,
-                capabilities=previous.capabilities | model.capabilities,
-            )
 
     if not models:
         raise ValueError("No models found on the library page")
@@ -108,8 +98,11 @@ def parse_library(html: str) -> list[Model]:
 def fetch_models() -> list[Model]:
     response = requests.get(
         LIBRARY_URL,
-        # 更新日時・Cloudバッジ・Capabilitiesバッジを英語のラベルから判定できるようにする。
-        headers={"User-Agent": "OllamaModelBrowser/1.0", "Accept-Language": "en"},
+        headers={
+            "User-Agent": f"OllamaModelBrowser/{version('ollama-model-browser')}",
+            # 更新日時・Cloudバッジ・Capabilitiesバッジを英語のラベルから判定できるようにする。
+            "Accept-Language": "en",
+        },
         timeout=(10, 30),
     )
     response.raise_for_status()

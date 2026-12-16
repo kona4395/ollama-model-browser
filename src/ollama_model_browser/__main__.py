@@ -18,6 +18,7 @@ from .i18n import LANGUAGES, Strings, system_language
 
 
 AUTO_LANGUAGE = "Auto (OS)"
+POLL_INTERVAL_MS = 100
 
 
 def format_updated_at(value: datetime | None) -> str:
@@ -213,7 +214,7 @@ class ModelBrowser(ttk.Frame):
         self.refresh_button.state(["disabled"])
         self.render_status()
         Thread(target=self.load_models, daemon=True).start()
-        self.after(100, self.poll_result)
+        self.after(POLL_INTERVAL_MS, self.poll_result)
 
     def load_models(self) -> None:
         try:
@@ -225,7 +226,7 @@ class ModelBrowser(ttk.Frame):
         try:
             result = self.results.get_nowait()
         except Empty:
-            self.after(100, self.poll_result)
+            self.after(POLL_INTERVAL_MS, self.poll_result)
             return
 
         self.loading = False
